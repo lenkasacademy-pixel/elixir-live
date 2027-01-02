@@ -294,17 +294,24 @@ let SNAP_DAY = "", GENERATED = "", BAL = null;
 const state = { tab:"all", activeOnly:true, picked:false, data:{}, errs:{} };
 /* Ad-level day rows for the campaign that is still running — the creative split
    under the trend needs them. Refreshed with DAILY; ANAME indexes the ad names. */
-let CID = [], CAMP = [], ADS = [], DAILY = [], AGE = [], ANAME = [], ADAY = [], YEAR = "2026-";
+let CID = [], CAMP = [], ADS = [], DAILY = [], AGE = [], ANAME = [], ADAY = [];
+/* Day rows carry full dates. Older pulls sent "MM-DD": those belong to the latest
+   such day on or before SNAP_DAY, so in January a "12-31" is last year's. */
+const fullDate = d => {
+  if (d.length === 10) return d;
+  const y = Number(SNAP_DAY.slice(0, 4));
+  return (d > SNAP_DAY.slice(5) ? y - 1 : y) + "-" + d;
+};
 const hCamp  = r => ({ id:CID[r[0]], name:r[1], effective_status:r[2], amount_spent:r[3], impressions:r[4],
                        reach:r[5], clicks:r[6], ctr:r[7], cpm:r[8], mobile_app_install:r[9], omni_complete_registration:r[10] });
 const hAd    = r => ({ id:r[1]+"|"+r[0], name:r[0], campaign_id:CID[r[1]], effective_status:r[2], amount_spent:r[3],
                        impressions:r[4], reach:r[5], clicks:r[6], ctr:r[7], cpm:r[8], link_click:r[9],
                        mobile_app_install:r[10], omni_complete_registration:r[11] });
-const hDay   = r => ({ date_start:YEAR+r[0], id:CID[r[1]], name:CAMP[r[1]][1], amount_spent:r[2], impressions:r[3], reach:r[4],
+const hDay   = r => ({ date_start:fullDate(r[0]), id:CID[r[1]], name:CAMP[r[1]][1], amount_spent:r[2], impressions:r[3], reach:r[4],
                        clicks:r[5], ctr:r[6], cpm:r[7], mobile_app_install:r[8], omni_complete_registration:r[9] });
 const hAge   = r => ({ age:r[0], id:CID[r[1]], amount_spent:r[2], impressions:r[3], reach:r[4], clicks:r[5],
                        ctr:r[6], cpm:r[7], mobile_app_install:r[8], omni_complete_registration:r[9] });
-const hAdDay = r => ({ date_start:YEAR+r[0], id:CID[r[1]], name:ANAME[r[2]], amount_spent:r[3],
+const hAdDay = r => ({ date_start:fullDate(r[0]), id:CID[r[1]], name:ANAME[r[2]], amount_spent:r[3],
                        impressions:r[4], clicks:r[5], mobile_app_install:r[6], omni_complete_registration:r[7] });
 
 /* ============================================================
@@ -1155,7 +1162,7 @@ function stamp(){
 let reloadLabel = "Refresh";
 
 function load(d){
-  ({ SNAP_DAY, CID, CAMP, ADS, DAILY, AGE, ANAME, ADAY, YEAR } = d);
+  ({ SNAP_DAY, CID, CAMP, ADS, DAILY, AGE, ANAME, ADAY } = d);
   GENERATED = d.generated; BAL = d.BALANCE;
   state.data = {
     campaigns: { rows: CAMP.map(hCamp),  more:false },

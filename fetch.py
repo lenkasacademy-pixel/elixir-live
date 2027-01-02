@@ -4,14 +4,15 @@ Runs every 5 minutes from .github/workflows/refresh.yml. Standard library only.
 The token comes from the META_TOKEN environment variable (a repo secret) and is
 never written to the output.
 
-The arrays it writes have exactly the shapes of the hand-refreshed Creative Ledger
-(lenkasacademy-pixel/elixir-reports), so the page code is shared between the two:
+The arrays it writes have the shapes of the hand-refreshed Creative Ledger
+(lenkasacademy-pixel/elixir-reports), so the page code is shared between the two,
+except that day rows here carry the full date so they stay right across a new year:
 
   CAMP  [campIdx, name, status, spend, impr, reach, clicks, ctr, cpm, installs, regs]
   ADS   [name, campIdx, status, spend, impr, reach, clicks, ctr, cpm, linkClicks, installs, regs]
-  DAILY ["MM-DD", campIdx, spend, impr, reach, clicks, ctr, cpm, installs, regs]
+  DAILY ["YYYY-MM-DD", campIdx, spend, impr, reach, clicks, ctr, cpm, installs, regs]
   AGE   [age, campIdx, spend, impr, reach, clicks, ctr, cpm, installs, regs]
-  ADAY  ["MM-DD", campIdx, anameIdx, spend, impr, clicks, installs, regs]
+  ADAY  ["YYYY-MM-DD", campIdx, anameIdx, spend, impr, clicks, installs, regs]
 
 Installs and registrations are null (not 0) where Meta returns no such action.
 """
@@ -28,7 +29,6 @@ API = "https://graph.facebook.com/v23.0"
 ACCOUNT = "act_1358051173168970"
 IST = timezone(timedelta(hours=5, minutes=30))
 TOKEN = os.environ.get("META_TOKEN", "").strip()
-YEAR = "2026-"
 
 # Index -> campaign id. APPEND ONLY: every row carries the index, so reordering
 # re-labels history. A campaign not listed here is appended once it spends.
@@ -190,7 +190,7 @@ def main():
     for r in insights("campaign", time_range=lifetime, time_increment=1,
                       fields="campaign_id," + BASE):
         if r["campaign_id"] in idx and counts(r):
-            DAILY.append([r["date_start"][5:], idx[r["campaign_id"]], *core(r), *results(r)])
+            DAILY.append([r["date_start"], idx[r["campaign_id"]], *core(r), *results(r)])
     DAILY.sort(key=lambda row: (row[0], -row[2]))
 
     AGE = []
@@ -215,7 +215,7 @@ def main():
             name = sp["old"] if sp and day <= sp["until"] else ad_meta.get(a_id, {}).get("name", r["ad_name"])
             if name not in aname:
                 aname.append(name)
-            ADAY.append([day[5:], idx[r["campaign_id"]], aname.index(name),
+            ADAY.append([day, idx[r["campaign_id"]], aname.index(name),
                          r2(r.get("spend", 0)), int(r.get("impressions", 0)), int(r.get("clicks", 0)),
                          *results(r)])
     ADAY.sort(key=lambda row: (row[0], row[1], -row[3]))
@@ -260,7 +260,8 @@ def main():
 
     data = {
         "generated": now.isoformat(timespec="seconds"),
-        "SNAP_DAY": today, "YEAR": YEAR,
+        "SNAP_DAY": today,
+        "YEAR": "",  # pages loaded before rows carried full dates still prepend this
         "CID": cid, "CAMP": CAMP, "ADS": ADS, "DAILY": DAILY, "AGE": AGE,
         "ANAME": aname, "ADAY": ADAY, "BALANCE": balance,
     }

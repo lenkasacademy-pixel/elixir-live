@@ -43,7 +43,15 @@ sub(r"/\* =+\n   Snapshot data .*?=+ \*/\n", """/* =============================
 sub(r'const SNAP_DAY = "[^"]*";\n', 'let SNAP_DAY = "", GENERATED = "", BAL = null;\n', regex=True)
 for name in ("CID", "CAMP ", "ADS  ", "DAILY", "AGE  ", "ANAME", "ADAY"):
     sub(r"const %s ?= \[.*?\];\n" % re.escape(name), "", regex=True)
-sub('const YEAR  = "2026-";\n', 'let CID = [], CAMP = [], ADS = [], DAILY = [], AGE = [], ANAME = [], ADAY = [], YEAR = "2026-";\n')
+sub('const YEAR  = "2026-";\n', 'let CID = [], CAMP = [], ADS = [], DAILY = [], AGE = [], ANAME = [], ADAY = [];\n' + '''/* Day rows carry full dates. Older pulls sent "MM-DD": those belong to the latest
+   such day on or before SNAP_DAY, so in January a "12-31" is last year's. */
+const fullDate = d => {
+  if (d.length === 10) return d;
+  const y = Number(SNAP_DAY.slice(0, 4));
+  return (d > SNAP_DAY.slice(5) ? y - 1 : y) + "-" + d;
+};
+''')
+sub('date_start:YEAR+r[0]', 'date_start:fullDate(r[0])', count=2)
 
 sub('when this was taken" : "the last day in this report"',
     'at the last refresh" : "the last day in this report"')
@@ -185,7 +193,7 @@ function stamp(){
 let reloadLabel = "Refresh";
 
 function load(d){
-  ({ SNAP_DAY, CID, CAMP, ADS, DAILY, AGE, ANAME, ADAY, YEAR } = d);
+  ({ SNAP_DAY, CID, CAMP, ADS, DAILY, AGE, ANAME, ADAY } = d);
   GENERATED = d.generated; BAL = d.BALANCE;
   state.data = {
     campaigns: { rows: CAMP.map(hCamp),  more:false },
